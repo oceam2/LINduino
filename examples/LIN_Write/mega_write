@@ -1,0 +1,54 @@
+#include <linduino.hpp>
+
+// LIN interface en Serial1 (Mega: RX1 = pin 19, TX1 = pin 18)
+#define LIN_TX 18         // TX Pin
+#define LIN_RX 19         // RX Pin
+#define LIN_CS 2          // CS pin, active high
+#define LIN_BAUD 1000     // Baudrate, LIN can be 1-20 Kbaud
+
+LIN lin(Serial1, LIN_RX, LIN_CS, LIN_TX);
+
+const byte ledPin = 13;
+
+void imprimirTrama(int id, const uint8_t *datos, int n) {
+  Serial.print("TX  ID 0x");
+  if (id < 0x10) Serial.print('0');
+  Serial.print(id, HEX);
+  Serial.print("  Datos:");
+  for (int i = 0; i < n; i++) {
+    Serial.print(' ');
+    if (datos[i] < 0x10) Serial.print('0');
+    Serial.print(datos[i], HEX);
+  }
+  Serial.println();
+}
+
+void setup() {
+  pinMode(ledPin, OUTPUT);
+
+  Serial.begin(115200);              // USB al PC
+  while (!Serial) {}                 // espera al monitor serie (placas con USB nativo)
+  Serial.println("Maestro LIN listo");
+
+  lin.begin(LIN_BAUD, LIN_HOST);
+}
+
+bool ledState = LOW;
+
+void loop() {
+  // Lo normal es enviar las tramas según una tabla de planificación (schedule),
+  // pero para la prueba basta con hacerlo cada 500 ms.
+  ledState = !ledState;
+
+  const uint8_t id = 0x01;
+  uint8_t arr[8];
+  arr[0] = ledState;
+
+  lin.writeHeader(id);
+  lin.writeData(arr, 1);
+
+  imprimirTrama(id, arr, 1);
+  digitalWrite(ledPin, ledState);
+
+  delay(500);
+}
